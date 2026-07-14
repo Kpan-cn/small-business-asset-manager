@@ -1,0 +1,15 @@
+.git
+.gitignore
+.env
+.env.*
+*.db
+*.db-*
+*.db-journal
+backups/
+data/
+server.log
+*.pid
+__pycache__/
+*.py[cod]
+.DS_Store
+tests/

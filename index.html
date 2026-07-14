@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>固定资产台账</title>
+<style>
+:root{
+  --page:#f9f9f7; --surface:#fcfcfb;
+  --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
+  --hairline:#e1e0d9; --border:rgba(11,11,11,.10);
+  --blue:#2a78d6; --blue-dk:#1c5cab;
+  --good:#0ca30c; --warn:#fab219; --crit:#d03b3b;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--page);color:var(--ink);
+  font:14px/1.55 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  padding:20px 24px 48px}
+h1{font-size:20px;font-weight:700}
+.sub{color:var(--muted);font-size:12.5px;margin-top:2px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:8px;
+  background:var(--surface);color:var(--ink);padding:7px 14px;font-size:13.5px;cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn:hover{border-color:var(--blue);color:var(--blue-dk)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.btn.primary:hover{background:var(--blue-dk)}
+.btn.big{padding:9px 20px;font-size:14.5px}
+.btn.danger:hover{border-color:var(--crit);color:var(--crit)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px}
+
+/* 统计卡(可点击筛选) */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:16px}
+.tile{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 16px}
+.tile.click{cursor:pointer}
+.tile.click:hover{border-color:var(--blue)}
+.tile.active{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+.tile .lbl{color:var(--ink2);font-size:12.5px;display:flex;align-items:center;gap:6px}
+.tile .val{font-size:26px;font-weight:700;margin-top:2px}
+.tile .hint{color:var(--muted);font-size:11.5px;margin-top:1px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+
+/* 主布局 */
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+@media(max-width:1100px){.layout{grid-template-columns:1fr}}
+
+/* 工具条 */
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.toolbar input[type=search],.toolbar select{border:1px solid var(--border);border-radius:8px;
+  background:var(--surface);padding:7px 10px;font-size:13.5px;color:var(--ink)}
+.toolbar input[type=search]{flex:1;min-width:220px}
+.count{color:var(--muted);font-size:12.5px;align-self:center;margin-left:auto}
+
+/* 表格 */
+.tblwrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:940px;font-size:13.5px}
+th{color:var(--ink2);font-weight:600;text-align:left;padding:8px 8px;border-bottom:1px solid var(--hairline);
+  white-space:nowrap;cursor:pointer;user-select:none}
+th .arr{color:var(--blue);font-size:11px}
+td{padding:8px 8px;border-bottom:1px solid var(--hairline);vertical-align:top}
+tr:hover td{background:rgba(42,120,214,.045)}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th.num{text-align:right}
+.code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:var(--ink2);white-space:nowrap}
+a.namelink{color:var(--ink);font-weight:600;cursor:pointer;text-decoration:none;border-bottom:1px dashed rgba(28,92,171,.35)}
+a.namelink:hover{color:var(--blue-dk);border-bottom-style:solid}
+a.codelink{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:var(--blue-dk);
+  white-space:nowrap;cursor:pointer;text-decoration:none}
+a.codelink:hover{text-decoration:underline}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ink2);white-space:nowrap}
+.ops{white-space:nowrap}
+.ops a{color:var(--blue-dk);text-decoration:none;font-size:12.5px;margin-right:8px;cursor:pointer}
+.ops a:hover{text-decoration:underline}
+.empty{color:var(--muted);text-align:center;padding:36px 0}
+.empty.big p{margin:4px 0;font-size:14px}
+input.ck{width:15px;height:15px;accent-color:var(--blue);cursor:pointer;vertical-align:middle}
+
+/* 侧栏面板 */
+.panel{margin-bottom:16px}
+.panel h3{font-size:13.5px;color:var(--ink2);margin-bottom:10px}
+.cat-row{margin-bottom:9px;cursor:pointer;border-radius:6px;padding:2px 4px}
+.cat-row:hover{background:rgba(42,120,214,.06)}
+.cat-row.active .line1 b{color:var(--blue-dk)}
+.cat-row.active .cat-bar{background:var(--blue-dk)}
+.cat-row .line1{display:flex;justify-content:space-between;font-size:12.5px}
+.cat-row .line1 b{font-weight:600}
+.cat-row .line1 span{color:var(--muted);font-variant-numeric:tabular-nums}
+.cat-bar{height:8px;border-radius:0 4px 4px 0;background:var(--blue);margin-top:3px;min-width:2px}
+.log{font-size:12.5px;border-bottom:1px solid var(--hairline);padding:7px 0}
+.log:last-child{border-bottom:0}
+.log .ts{color:var(--muted);font-size:11.5px}
+.log .act{font-weight:600;margin-right:4px}
+.log .detail{color:var(--ink2);word-break:break-all}
+
+/* 弹窗通用 */
+dialog{border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--ink);
+  padding:22px;width:min(700px,94vw);box-shadow:0 18px 50px rgba(11,11,11,.18)}
+dialog::backdrop{background:rgba(11,11,11,.32)}
+dialog h2{font-size:16.5px;margin-bottom:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.grid2 .full{grid-column:1/-1}
+label.f{display:block;font-size:12.5px;color:var(--ink2)}
+label.f b{color:var(--crit)}
+label.f input,label.f textarea{display:block;width:100%;margin-top:3px;padding:8px 10px;
+  border:1px solid var(--border);border-radius:8px;font-size:14px;background:#fff;color:var(--ink);font-family:inherit}
+label.f textarea{resize:vertical;min-height:52px}
+.scanhint{font-size:11.5px;color:var(--muted);margin-top:3px}
+.dlg-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;flex-wrap:wrap}
+.opt-sep{grid-column:1/-1;display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;margin-top:4px}
+.opt-sep::before,.opt-sep::after{content:'';flex:1;height:1px;background:var(--hairline)}
+
+/* 点选按钮组 */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.chip{border:1px solid var(--border);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;
+  background:#fff;color:var(--ink2);display:inline-flex;gap:5px;align-items:center;font-family:inherit}
+.chip:hover{border-color:var(--blue)}
+.chip.on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.chip.on .dot{outline:2px solid rgba(255,255,255,.7)}
+
+/* 详情弹窗 */
+.detail-grid{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13.5px;margin-bottom:4px}
+.dk{color:var(--muted);white-space:nowrap}
+.dv{min-width:0;word-break:break-all}
+.actbox{border:1px solid var(--hairline);border-radius:10px;padding:12px;margin:14px 0;background:rgba(42,120,214,.03)}
+.actbox h4{font-size:12.5px;color:var(--ink2);margin-bottom:8px}
+.userline{display:flex;gap:8px;margin-bottom:10px}
+.userline input{flex:1;padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:13.5px}
+.actrow{display:flex;flex-wrap:wrap;gap:8px}
+.hist-title{font-size:12.5px;color:var(--ink2);margin:12px 0 4px;font-weight:600}
+#dHist{max-height:32vh;overflow-y:auto}
+
+/* 帮助/导入步骤 */
+.step{display:flex;gap:10px;margin-bottom:12px;font-size:13.5px}
+.step .no{flex:none;width:22px;height:22px;border-radius:50%;background:var(--blue);color:#fff;
+  font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.step p{color:var(--ink2)}
+.step p b{color:var(--ink)}
+
+/* 标签打印 */
+.plabel{width:58mm;height:30mm;border:1px dashed #bbb;border-radius:1mm;padding:2mm 3mm;background:#fff;
+  display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.plabel .lname{font-size:11px;font-weight:600;color:#0b0b0b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plabel svg{width:100%;height:11mm;display:block}
+.plabel .lcode{font-family:ui-monospace,Consolas,monospace;font-size:11px;text-align:center;letter-spacing:1.5px;color:#0b0b0b}
+#printArea{display:none}
+@media print{
+  body>*:not(#printArea){display:none!important}
+  body{padding:0;background:#fff}
+  #printArea{display:flex!important;flex-wrap:wrap;gap:3mm;align-content:flex-start}
+  #printArea .plabel{break-inside:avoid;border-color:#ddd}
+}
+
+/* toast */
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;
+  padding:9px 18px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:99;max-width:90vw}
+#toast.show{opacity:.94}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>固定资产台账</h1>
+    <div class="sub">扫码登记 · 条码标签 · 领用归还留痕 · 每日自动备份</div>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <button class="btn" onclick="helpDlg.showModal()" title="使用说明">❓ 说明</button>
+    <button class="btn" onclick="acctDlg.showModal()" title="修改密码 / 退出登录">⚙ 账号</button>
+    <button class="btn" onclick="printLabels()" id="printBtn">🏷 打印标签</button>
+    <button class="btn" onclick="importDlg.showModal()">⬆ 导入</button>
+    <a class="btn" href="/api/export.csv">⬇ 导出</a>
+    <button class="btn primary big" onclick="openAdd()">＋ 新增资产</button>
+  </div>
+</header>
+
+<div class="tiles" id="tiles"></div>
+
+<div class="layout">
+  <div class="card">
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="输入或扫码就能找:名称 / 编号 / 序列号 / 使用人 / 位置…">
+      <select id="fcat"><option value="">全部类别</option></select>
+      <select id="fstatus"><option value="">全部状态</option></select>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="tblwrap">
+      <table>
+        <thead><tr id="thead"></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div>
+    <div class="card panel"><h3>分类占比(点击可筛选)</h3><div id="cats"></div></div>
+    <div class="card panel"><h3>最近操作</h3><div id="logs"></div></div>
+  </div>
+</div>
+
+<!-- ========== 新增 / 编辑 ========== -->
+<dialog id="dlg">
+  <h2 id="dlgTitle">新增资产</h2>
+  <form id="form" method="dialog">
+    <input type="hidden" name="category">
+    <input type="hidden" name="status" value="在用">
+    <div class="grid2">
+      <label class="f" style="grid-column:1/2">条码 / 资产编号
+        <input name="code" autocomplete="off" placeholder="扫码枪直接扫;不扫就空着,自动编号">
+        <div class="scanhint">💡 扫码枪对着这里扫即可,扫完自动跳到名称</div>
+      </label>
+      <label class="f" id="qtyWrap">数量(同款几件就填几)
+        <input name="qty" type="number" min="1" max="99" value="1">
+        <div class="scanhint">自动生成连号;扫了条码则固定 1 件</div>
+      </label>
+      <label class="f full">这是什么?(名称)<b> *</b>
+        <input name="name" required placeholder="例:联想台式电脑、办公桌、投影仪…" autocomplete="off">
+      </label>
+      <div class="full">
+        <label class="f">属于哪类?(点一下选择)</label>
+        <div class="chips" id="catChips"></div>
+        <input id="catCustom" style="display:none;margin-top:6px;width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:14px" placeholder="输入自定义类别,例:车辆">
+      </div>
+      <div class="full">
+        <label class="f">现在的状态?</label>
+        <div class="chips" id="stChips"></div>
+      </div>
+      <div class="opt-sep">⬇ 下面都是选填 —— 不清楚就空着,以后随时能补 ⬇</div>
+      <label class="f">品牌型号<input name="brand_model" list="dlBrand" placeholder="例:ThinkCentre M760t" autocomplete="off"></label>
+      <label class="f">序列号 / SN(机身贴纸上)<input name="serial_no" autocomplete="off"></label>
+      <label class="f">什么时候买的<input name="purchase_date" type="date"></label>
+      <label class="f">花了多少钱(元)<input name="price" type="number" step="0.01" min="0" placeholder="0.00"></label>
+      <label class="f">放在哪里<input name="location" list="dlLoc" placeholder="例:办公室 201" autocomplete="off"></label>
+      <label class="f">谁在用<input name="user" list="dlUser" autocomplete="off"></label>
+      <label class="f full">备注<textarea name="note" placeholder="想记什么随便写"></textarea></label>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="btn" onclick="dlg.close()">取消</button>
+      <button type="button" class="btn" id="contBtn" onclick="save(true)">✔ 保存,继续录下一件</button>
+      <button type="submit" class="btn primary">✔ 保存完成</button>
+    </div>
+  </form>
+</dialog>
+<datalist id="dlBrand"></datalist>
+<datalist id="dlLoc"></datalist>
+<datalist id="dlUser"></datalist>
+
+<!-- ========== 资产详情 ========== -->
+<dialog id="detailDlg">
+  <h2 id="dTitle"></h2>
+  <div class="detail-grid" id="dInfo"></div>
+  <div class="actbox">
+    <h4>常用操作(点一下就完成,自动记录)</h4>
+    <div class="userline" id="dUserLine">
+      <input id="dUserInput" list="dlUser" placeholder="输入使用人姓名…">
+      <button class="btn" onclick="dTakeUser()">✋ 领用 / 换人</button>
+    </div>
+    <div class="actrow" id="dActs"></div>
+  </div>
+  <div class="hist-title">这台资产的全部记录</div>
+  <div id="dHist"></div>
+  <div class="dlg-foot"><button type="button" class="btn" onclick="detailDlg.close()">关闭</button></div>
+</dialog>
+
+<!-- ========== 标签 ========== -->
+<dialog id="labelDlg">
+  <h2>资产标签(贴到实物上)</h2>
+  <div id="labelPreview" style="display:flex;justify-content:center;padding:8px 0 4px"></div>
+  <div class="dlg-foot">
+    <button type="button" class="btn" onclick="labelDlg.close()">关闭</button>
+    <button type="button" class="btn primary" onclick="printSingle()">🖨 打印这张</button>
+  </div>
+</dialog>
+
+<!-- ========== 导入 ========== -->
+<dialog id="importDlg">
+  <h2>⬆ 从 Excel 批量导入(适合已有台账搬进来)</h2>
+  <div class="step"><div class="no">1</div><p><b>下载模板</b>,用 Excel 打开</p></div>
+  <div class="step"><div class="no">2</div><p>照着示例行填资产,<b>只有「名称」必填</b>,其他空着也行;填完在 Excel 里<b>「另存为 → CSV(逗号分隔)」</b></p></div>
+  <div class="step"><div class="no">3</div><p>回到这里点<b>「选择文件导入」</b>,完成</p></div>
+  <div class="scanhint" style="margin-top:2px">已有的导出文件也能直接导回来;重复编号会自动拦下,不会导乱。</div>
+  <div class="dlg-foot">
+    <button type="button" class="btn" onclick="importDlg.close()">关闭</button>
+    <a class="btn" href="/api/template.csv">⬇ 下载模板</a>
+    <button type="button" class="btn primary" onclick="pickFile.click()">📂 选择文件导入</button>
+  </div>
+  <input type="file" id="pickFile" accept=".csv" style="display:none">
+</dialog>
+
+<!-- ========== 导入结果 ========== -->
+<dialog id="resultDlg">
+  <h2>导入结果</h2>
+  <div id="resultBody" style="max-height:50vh;overflow-y:auto;font-size:13.5px"></div>
+  <div class="dlg-foot"><button type="button" class="btn primary" onclick="resultDlg.close()">好的</button></div>
+</dialog>
+
+<!-- ========== 账号 ========== -->
+<dialog id="acctDlg">
+  <h2>⚙ 账号(admin)</h2>
+  <form id="pwForm">
+    <div class="grid2">
+      <label class="f full">旧密码<input name="old" type="password" autocomplete="current-password" required></label>
+      <label class="f">新密码(至少 6 位)<input name="new" type="password" autocomplete="new-password" minlength="6" required></label>
+      <label class="f">再输一遍新密码<input name="new2" type="password" autocomplete="new-password" minlength="6" required></label>
+    </div>
+    <div class="scanhint" style="margin-top:8px">改完密码需要重新登录(所有已登录的电脑都会退出)。</div>
+    <div class="dlg-foot">
+      <button type="button" class="btn danger" onclick="doLogout()" style="margin-right:auto">⎋ 退出登录</button>
+      <button type="button" class="btn" onclick="acctDlg.close()">取消</button>
+      <button type="submit" class="btn primary">修改密码</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ========== 使用说明 ========== -->
+<dialog id="helpDlg">
+  <h2>三步上手</h2>
+  <div class="step"><div class="no">1</div><p><b>登记:</b>点右上「＋ 新增资产」。只有名称必填,类别点一下选,其他不清楚就空着。同款买了 5 台?数量填 5,自动连号。已有 Excel 台账?用「⬆ 导入」整批搬进来。</p></div>
+  <div class="step"><div class="no">2</div><p><b>贴标签:</b>登记完打印条码标签贴到实物上(单台在详情里打,一批就勾选后点「🏷 打印标签」)。</p></div>
+  <div class="step"><div class="no">3</div><p><b>日常使用:</b>在搜索框输入或用扫码枪扫标签,马上找到这台资产;<b>点它的名称</b>,领用、归还、送修、报废都是一个按钮的事,每一步系统自动留记录。</p></div>
+  <div class="scanhint">数据保存在本机,每天自动备份最近 30 份(backups 文件夹);「⬇ 导出」可随时存一份 Excel 能打开的表。<br>快捷键:按 <b>n</b> 直接新增,按 <b>/</b> 跳到搜索框。</div>
+  <div class="dlg-foot"><button type="button" class="btn primary" onclick="helpDlg.close()">知道了</button></div>
+</dialog>
+
+<div id="printArea"></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+const STATUS = {
+  '在用':   {color:'var(--good)', icon:'●'},
+  '闲置':   {color:'var(--muted)',icon:'○'},
+  '维修中': {color:'var(--warn)', icon:'▲'},
+  '已报废': {color:'var(--crit)', icon:'✕'},
+};
+const CATS = [['台式电脑','🖥️'],['笔记本电脑','💻'],['显示器/外设','🖱️'],['打印/办公设备','🖨️'],
+  ['服务器','🗄️'],['网络设备','📡'],['存储设备','💾'],['仪器仪表','🔬'],
+  ['软件许可','💿'],['家具','🪑']];
+const COLS = [
+  ['ck',''],['code','编号'],['name','名称(点开看详情)'],['category','类别'],['brand_model','品牌型号'],
+  ['serial_no','序列号'],['purchase_date','购置日期'],['price','原值(元)','num'],
+  ['location','位置'],['user','使用人'],['status','状态'],['ops','操作'],
+];
+let ALL = [], CAT_VALUES = [], sortKey = 'code', sortDir = -1, editingId = null, DETAIL_ID = null, labelAsset = null;
+const SELECTED = new Set();
+const $ = s => document.querySelector(s);
+const dlg=$('#dlg'), form=$('#form'), detailDlg=$('#detailDlg'), labelDlg=$('#labelDlg'),
+      importDlg=$('#importDlg'), resultDlg=$('#resultDlg'), helpDlg=$('#helpDlg');
+const F = n => form.elements[n];   // 注意:form.name 是表单自身属性,必须走 elements
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtMoney = v => (+v || 0).toLocaleString('zh-CN', {minimumFractionDigits:2, maximumFractionDigits:2});
+
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2600); }
+function beep(){ try{ const a=new (window.AudioContext||window.webkitAudioContext)();
+  const o=a.createOscillator(), g=a.createGain(); o.connect(g); g.connect(a.destination);
+  o.frequency.value=880; g.gain.value=.06; o.start();
+  setTimeout(()=>{o.stop(); a.close();},120); }catch(e){} }
+
+async function api(url, opt){
+  const r = await fetch(url, opt);
+  if(r.status === 401){ location.href = '/login'; throw new Error('未登录'); }
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error || ('HTTP '+r.status));
+  return j;
+}
+
+/* ---------- 账号:改密码 / 退出 ---------- */
+const acctDlg = document.querySelector('#acctDlg'), pwForm = document.querySelector('#pwForm');
+pwForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const E = pwForm.elements;
+  if(E.new.value !== E.new2.value) return toast('两次输入的新密码不一样');
+  try{
+    await api('/api/password', {method:'POST',
+      body: JSON.stringify({old: E.old.value, new: E.new.value})});
+    alert('密码修改成功,请用新密码重新登录。');
+    location.href = '/login';
+  }catch(err){ toast('失败:'+err.message); }
+});
+window.doLogout = async () => {
+  if(!confirm('确认退出登录?')) return;
+  try{ await api('/api/logout', {method:'POST'}); }catch(e){}
+  location.href = '/login';
+};
+
+/* ---------- Code39 条码(SVG,零依赖) ---------- */
+const C39 = {
+ '0':'nnnwwnwnn','1':'wnnwnnnnw','2':'nnwwnnnnw','3':'wnwwnnnnn','4':'nnnwwnnnw',
+ '5':'wnnwwnnnn','6':'nnwwwnnnn','7':'nnnwnnwnw','8':'wnnwnnwnn','9':'nnwwnnwnn',
+ 'A':'wnnnnwnnw','B':'nnwnnwnnw','C':'wnwnnwnnn','D':'nnnnwwnnw','E':'wnnnwwnnn',
+ 'F':'nnwnwwnnn','G':'nnnnnwwnw','H':'wnnnnwwnn','I':'nnwnnwwnn','J':'nnnnwwwnn',
+ 'K':'wnnnnnnww','L':'nnwnnnnww','M':'wnwnnnnwn','N':'nnnnwnnww','O':'wnnnwnnwn',
+ 'P':'nnwnwnnwn','Q':'nnnnnnwww','R':'wnnnnnwwn','S':'nnwnnnwwn','T':'nnnnwnwwn',
+ 'U':'wwnnnnnnw','V':'nwwnnnnnw','W':'wwwnnnnnn','X':'nwnnwnnnw','Y':'wwnnwnnnn',
+ 'Z':'nwwnwnnnn','-':'nwnnnnwnw','.':'wwnnnnwnn',' ':'nwwnnnwnn','*':'nwnnwnwnn',
+};
+function code39svg(text){
+  const t = String(text).toUpperCase();
+  if(!/^[0-9A-Z\-. ]+$/.test(t)) return null;
+  const full = '*' + t + '*', N = 1, W = 2.5;
+  let x = 0; const rects = [];
+  for(const ch of full){
+    const p = C39[ch];
+    for(let i = 0; i < 9; i++){
+      const w = p[i] === 'w' ? W : N;
+      if(i % 2 === 0) rects.push(`<rect x="${x}" y="0" width="${w}" height="20"/>`);
+      x += w;
+    }
+    x += N;
+  }
+  return `<svg viewBox="0 0 ${x - N} 20" preserveAspectRatio="none" fill="#0b0b0b"
+    shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">${rects.join('')}</svg>`;
+}
+function labelHTML(x){
+  const bar = code39svg(x.code);
+  return `<div class="plabel">
+    <div class="lname">${esc(x.name)}${x.serial_no?` · ${esc(x.serial_no)}`:''}</div>
+    ${bar || '<div style="text-align:center;color:#898781;font-size:10px;padding:8px 0">编号含条码不支持的字符</div>'}
+    <div class="lcode">${esc(x.code)}</div></div>`;
+}
+
+/* ---------- 数据加载 ---------- */
+async function load(){
+  ALL = await api('/api/assets');
+  const ids = new Set(ALL.map(x=>x.id));
+  [...SELECTED].forEach(id => { if(!ids.has(id)) SELECTED.delete(id); });
+  rebuildDatalists();
+  refreshViews();
+  loadLogs();
+}
+async function loadLogs(){
+  const logs = await api('/api/logs?limit=12');
+  $('#logs').innerHTML = renderLogList(logs) || '<div class="empty" style="padding:12px 0">暂无记录</div>';
+}
+function renderLogList(logs){
+  return logs.map(l =>
+    `<div class="log"><div class="ts">${esc(l.ts)}</div>
+     <span class="act">${esc(l.action)}</span>${esc(l.asset_code)} ${esc(l.asset_name)}
+     ${l.detail?`<div class="detail">${esc(l.detail)}</div>`:''}</div>`).join('');
+}
+function rebuildDatalists(){
+  const fill = (id, field) => {
+    const vals = [...new Set(ALL.map(x=>String(x[field]||'').trim()).filter(Boolean))].sort();
+    $('#'+id).innerHTML = vals.map(v=>`<option>${esc(v)}</option>`).join('');
+  };
+  fill('dlBrand','brand_model'); fill('dlLoc','location'); fill('dlUser','user');
+}
+
+function refreshViews(){ renderTiles(); renderFilters(); renderTable(); renderCats(); }
+
+/* ---------- 统计卡(点击筛选) ---------- */
+function renderTiles(){
+  const total = ALL.length;
+  const sum = ALL.reduce((a,x)=>a+(+x.price||0),0);
+  const by = s => ALL.filter(x=>x.status===s).length;
+  const money = sum >= 1e4 ? (sum/1e4).toLocaleString('zh-CN',{maximumFractionDigits:2})+' 万' : fmtMoney(sum);
+  const fs = $('#fstatus').value;
+  const tile = (lbl,val,hint,dot,click,active) =>
+    `<div class="tile ${click?'click':''} ${active?'active':''}" ${click?`onclick="${click}"`:''} ${click?'title="点击筛选"':''}>
+     <div class="lbl">${dot?`<span class="dot" style="background:${dot}"></span>`:''}${lbl}</div>
+     <div class="val">${val}</div>${hint?`<div class="hint">${hint}</div>`:''}</div>`;
+  $('#tiles').innerHTML =
+    tile('资产总数', total, '点击看全部', '', 'clearFilters()', false) +
+    tile('原值合计', '¥ '+money, '按登记原值') +
+    tile('在用', by('在用'), '', 'var(--good)', `filterStatus('在用')`, fs==='在用') +
+    tile('闲置', by('闲置'), '', 'var(--muted)', `filterStatus('闲置')`, fs==='闲置') +
+    tile('维修中', by('维修中'), '', 'var(--warn)', `filterStatus('维修中')`, fs==='维修中') +
+    tile('已报废', by('已报废'), '', 'var(--crit)', `filterStatus('已报废')`, fs==='已报废');
+}
+window.filterStatus = s => { const el=$('#fstatus'); el.value = el.value===s ? '' : s; refreshViews(); };
+window.filterCat = c => { const el=$('#fcat'); el.value = el.value===c ? '' : c; refreshViews(); };
+window.clearFilters = () => { $('#fstatus').value=''; $('#fcat').value=''; $('#q').value=''; refreshViews(); };
+
+function renderFilters(){
+  const keep = (sel, vals, label) => {
+    const cur = sel.value;
+    sel.innerHTML = `<option value="">${label}</option>` + vals.map(v=>`<option>${esc(v)}</option>`).join('');
+    sel.value = cur;
+  };
+  keep($('#fcat'), [...new Set(ALL.map(x=>x.category))].sort(), '全部类别');
+  keep($('#fstatus'), Object.keys(STATUS).filter(s=>ALL.some(x=>x.status===s)), '全部状态');
+}
+
+function filtered(){
+  const q = $('#q').value.trim().toLowerCase();
+  const fc = $('#fcat').value, fs = $('#fstatus').value;
+  let rows = ALL.filter(x =>
+    (!fc || x.category===fc) && (!fs || x.status===fs) &&
+    (!q || ['name','code','serial_no','brand_model','user','location','note','category']
+      .some(f => String(x[f]||'').toLowerCase().includes(q))));
+  rows.sort((a,b)=>{
+    let va=a[sortKey], vb=b[sortKey];
+    if(sortKey==='price'){ va=+va||0; vb=+vb||0; }
+    return (va>vb?1:va<vb?-1:0)*sortDir;
+  });
+  return rows;
+}
+
+function renderTable(){
+  const rows = filtered();
+  const allChecked = rows.length && rows.every(x=>SELECTED.has(x.id));
+  $('#thead').innerHTML = COLS.map(([k,l,cls]) =>
+    k==='ck'
+      ? `<th style="cursor:default"><input class="ck" type="checkbox" ${allChecked?'checked':''} onclick="toggleAll(this.checked)" title="全选当前列表"></th>`
+      : `<th class="${cls||''}" onclick="setSort('${k}')">${l}${k===sortKey?` <span class="arr">${sortDir>0?'▲':'▼'}</span>`:''}</th>`).join('');
+  $('#count').textContent = `${rows.length} / ${ALL.length} 条`;
+  updatePrintBtn();
+  if(!ALL.length){
+    $('#tbody').innerHTML = `<tr><td colspan="${COLS.length}"><div class="empty big">
+      <div style="font-size:40px">📋</div>
+      <p><b>台账还是空的,两种开始方式:</b></p>
+      <p>一件一件登记 → 点 <a class="codelink" onclick="openAdd()" style="font-size:14px">＋ 新增资产</a>(只有名称必填)</p>
+      <p>已有 Excel 台账 → 点 <a class="codelink" onclick="importDlg.showModal()" style="font-size:14px">⬆ 导入</a> 整批搬进来</p>
+      <p style="margin-top:8px"><a class="codelink" onclick="helpDlg.showModal()">❓ 看三步上手说明</a></p>
+    </div></td></tr>`;
+    return;
+  }
+  if(!rows.length){
+    $('#tbody').innerHTML = `<tr><td colspan="${COLS.length}"><div class="empty">没有匹配的资产,换个词试试,或<a class="codelink" onclick="clearFilters()">清除筛选</a>。</div></td></tr>`;
+    return;
+  }
+  $('#tbody').innerHTML = rows.map(x => {
+    const st = STATUS[x.status] || {color:'var(--muted)',icon:'●'};
+    return `<tr>
+      <td><input class="ck" type="checkbox" ${SELECTED.has(x.id)?'checked':''} onclick="toggleSel(${x.id},this.checked)"></td>
+      <td><a class="codelink" onclick="openDetail(${x.id})">${esc(x.code)}</a></td>
+      <td><a class="namelink" onclick="openDetail(${x.id})">${esc(x.name)}</a></td>
+      <td>${esc(x.category)}</td>
+      <td>${esc(x.brand_model)}</td>
+      <td class="code">${esc(x.serial_no)}</td>
+      <td class="code">${esc(x.purchase_date)}</td>
+      <td class="num">${fmtMoney(x.price)}</td>
+      <td>${esc(x.location)}</td>
+      <td>${esc(x.user)}</td>
+      <td><span class="badge"><span style="color:${st.color}">${st.icon}</span>${esc(x.status)}</span></td>
+      <td class="ops">
+        <a onclick="openEdit(${x.id})">编辑</a>
+        <a onclick="openCopy(${x.id})" title="按这条复制新增">复制</a>
+        <a onclick="showLabel(${x.id})">标签</a>
+      </td></tr>`;
+  }).join('');
+}
+
+function renderCats(){
+  const m = new Map();
+  ALL.forEach(x => m.set(x.category, (m.get(x.category)||0)+1));
+  const arr = [...m.entries()].sort((a,b)=>b[1]-a[1]);
+  CAT_VALUES = arr.map(([c]) => c);
+  const max = arr[0]?.[1] || 1, cur = $('#fcat').value;
+  $('#cats').innerHTML = arr.length ? arr.map(([c,n],i) =>
+    `<div class="cat-row ${cur===c?'active':''}" onclick="filterCatByIndex(${i})">
+     <div class="line1"><b>${esc(c)}</b><span>${n} 件 · ${(n/ALL.length*100).toFixed(0)}%</span></div>
+     <div class="cat-bar" style="width:${Math.max(n/max*100,2)}%"></div></div>`).join('')
+    : '<div class="empty" style="padding:12px 0">暂无数据</div>';
+}
+window.filterCatByIndex = i => { if(CAT_VALUES[i] !== undefined) filterCat(CAT_VALUES[i]); };
+
+window.setSort = k => {
+  if(k==='ops'||k==='ck') return;
+  if(sortKey===k) sortDir=-sortDir; else { sortKey=k; sortDir=1; }
+  renderTable();
+};
+window.toggleSel = (id, on) => { on ? SELECTED.add(id) : SELECTED.delete(id); updatePrintBtn(); };
+window.toggleAll = on => { filtered().forEach(x => on ? SELECTED.add(x.id) : SELECTED.delete(x.id)); renderTable(); };
+function updatePrintBtn(){
+  $('#printBtn').textContent = SELECTED.size ? `🏷 打印标签(已勾选 ${SELECTED.size})` : '🏷 打印标签';
+}
+
+/* ---------- 类别/状态点选按钮 ---------- */
+function buildChips(){
+  $('#catChips').innerHTML = CATS.map(([c,ico]) =>
+    `<button type="button" class="chip" data-v="${esc(c)}" onclick="pickCat('${esc(c)}')">${ico} ${esc(c)}</button>`).join('')
+    + `<button type="button" class="chip" data-v="__custom" onclick="pickCat('__custom')">✏️ 其他</button>`;
+  $('#stChips').innerHTML = Object.entries(STATUS).map(([s,v]) =>
+    `<button type="button" class="chip" data-v="${esc(s)}" onclick="pickStatus('${esc(s)}')"><span class="dot" style="background:${v.color}"></span>${esc(s)}</button>`).join('');
+}
+window.pickCat = v => {
+  const custom = $('#catCustom');
+  document.querySelectorAll('#catChips .chip').forEach(b => b.classList.toggle('on', b.dataset.v===v));
+  if(v==='__custom'){ custom.style.display=''; custom.focus(); F('category').value = custom.value.trim() || '其他'; }
+  else { custom.style.display='none'; F('category').value = v; }
+};
+$('#catCustom').addEventListener('input', () => { F('category').value = $('#catCustom').value.trim() || '其他'; });
+window.pickStatus = v => {
+  document.querySelectorAll('#stChips .chip').forEach(b => b.classList.toggle('on', b.dataset.v===v));
+  F('status').value = v;
+};
+function setCatUI(v){
+  if(!v || CATS.some(([c])=>c===v)){ $('#catCustom').value=''; pickCat(v || '其他'); if(!v){document.querySelectorAll('#catChips .chip').forEach(b=>b.classList.remove('on')); F('category').value='';} }
+  else { $('#catCustom').value = v; pickCat('__custom'); }
+}
+
+/* ---------- 新增 / 编辑 / 复制 ---------- */
+function fillForm(x){
+  for(const f of ['code','name','brand_model','serial_no','purchase_date','price','location','user','note'])
+    F(f).value = x?.[f] ?? '';
+  setCatUI(x?.category || '');
+  pickStatus(x?.status || '在用');
+  F('qty').value = 1; F('qty').disabled = !!(x?.code);
+}
+window.openAdd = () => {
+  editingId = null; form.reset();
+  fillForm(null);
+  $('#dlgTitle').textContent = '新增资产(只有名称必填)';
+  $('#contBtn').style.display = ''; $('#qtyWrap').style.display = '';
+  dlg.showModal(); F('code').focus();
+};
+window.openCopy = id => {
+  const x = ALL.find(a=>a.id===id); if(!x) return;
+  editingId = null;
+  fillForm({...x, code:'', serial_no:''});
+  $('#dlgTitle').textContent = `复制新增(参照 ${x.code})`;
+  $('#contBtn').style.display = ''; $('#qtyWrap').style.display = '';
+  dlg.showModal(); F('code').focus();
+  toast('同款信息已带入,扫码/填序列号即可保存');
+};
+window.openEdit = id => {
+  const x = ALL.find(a=>a.id===id); if(!x) return;
+  editingId = id;
+  fillForm(x);
+  $('#dlgTitle').textContent = `编辑 ${x.code}`;
+  $('#contBtn').style.display = 'none'; $('#qtyWrap').style.display = 'none';
+  dlg.showModal(); F('name').focus();
+};
+
+async function save(cont){
+  if(!form.reportValidity()) return;
+  const data = Object.fromEntries(new FormData(form).entries());
+  if(!data.category) data.category = '其他';
+  try{
+    if(editingId){
+      await api('/api/assets/'+editingId, {method:'PUT', body:JSON.stringify(data)});
+      toast('已保存修改'); dlg.close();
+    }else{
+      const r = await api('/api/assets', {method:'POST', body:JSON.stringify(data)});
+      const codeMsg = r.count>1 ? `${r.count} 件连号:${r.codes[0]} ~ ${r.codes[r.count-1]}` : r.codes[0];
+      if(cont){
+        beep();
+        toast(`✔ 已登记 ${codeMsg}。类别等已保留,继续录下一件`);
+        F('code').value=''; F('serial_no').value=''; F('user').value=''; F('qty').value=1; F('qty').disabled=false;
+        F('code').focus();
+      }else{
+        toast('✔ 已登记:'+codeMsg); dlg.close();
+      }
+    }
+    await load();
+  }catch(err){ toast('没保存上:'+err.message); }
+}
+window.save = save;
+form.addEventListener('submit', e => { e.preventDefault(); save(false); });
+/* 扫码枪结尾的回车:跳到名称,不提交;同时锁定数量 */
+F('code').addEventListener('keydown', e => {
+  if(e.key==='Enter'){ e.preventDefault(); F('name').focus(); F('name').select(); }
+});
+F('code').addEventListener('input', () => {
+  const has = !!F('code').value.trim();
+  F('qty').disabled = has; if(has) F('qty').value = 1;
+});
+
+/* ---------- 资产详情:一键领用/归还/送修/报废 ---------- */
+window.openDetail = async id => {
+  DETAIL_ID = id;
+  renderDetail();
+  detailDlg.showModal();
+  await loadDetailHist();
+};
+function renderDetail(){
+  const x = ALL.find(a=>a.id===DETAIL_ID);
+  if(!x){ detailDlg.close(); return; }
+  const st = STATUS[x.status] || {color:'var(--muted)',icon:'●'};
+  $('#dTitle').innerHTML = `${esc(x.name)} <span class="badge" style="margin-left:6px"><span style="color:${st.color}">${st.icon}</span>${esc(x.status)}</span>`;
+  const row = (k,v) => v ? `<div class="dk">${k}</div><div class="dv">${v}</div>` : '';
+  $('#dInfo').innerHTML =
+    row('编号', `<span class="code" style="font-size:13px">${esc(x.code)}</span>`) +
+    row('类别', esc(x.category)) + row('品牌型号', esc(x.brand_model)) +
+    row('序列号', `<span class="code">${esc(x.serial_no)}</span>`) +
+    row('购置日期', esc(x.purchase_date)) +
+    row('原值', x.price ? '¥ '+fmtMoney(x.price) : '') +
+    row('位置', esc(x.location)) + row('使用人', esc(x.user)) +
+    row('备注', esc(x.note)) +
+    row('登记时间', `<span class="code">${esc(x.created_at)}</span>`);
+  $('#dUserInput').value = '';
+  $('#dUserInput').placeholder = x.user ? `现使用人:${x.user},输入新名字可换人…` : '输入使用人姓名…';
+  const b = (txt, fn, cls='') => `<button class="btn ${cls}" onclick="${fn}">${txt}</button>`;
+  let acts = '';
+  if(x.user || x.status==='在用') acts += b('📥 归还入库(转闲置)','dUpdate({user:\'\',status:\'闲置\'})');
+  if(x.status!=='维修中') acts += b('🔧 送修','dUpdate({status:\'维修中\'})');
+  else acts += b('✅ 修好了(转在用)','dUpdate({status:\'在用\'})');
+  if(x.status!=='已报废') acts += b('♻️ 报废','dScrap()');
+  else acts += b('↩️ 恢复(转闲置)','dUpdate({status:\'闲置\'})');
+  acts += b('🏷 打印标签',`showLabel(${x.id})`);
+  acts += b('✏️ 编辑全部信息',`detailDlg.close();openEdit(${x.id})`);
+  acts += b('🗑 彻底删除','dDelete()','danger');
+  $('#dActs').innerHTML = acts;
+}
+async function loadDetailHist(){
+  const x = ALL.find(a=>a.id===DETAIL_ID); if(!x) return;
+  $('#dHist').innerHTML = '<div class="empty" style="padding:10px 0">加载中…</div>';
+  try{
+    const logs = await api('/api/logs?limit=200&id='+encodeURIComponent(x.id));
+    $('#dHist').innerHTML = renderLogList(logs) || '<div class="empty" style="padding:10px 0">暂无记录</div>';
+  }catch(e){ $('#dHist').innerHTML = `<div class="empty">加载失败:${esc(e.message)}</div>`; }
+}
+window.dUpdate = async patch => {
+  const x = ALL.find(a=>a.id===DETAIL_ID); if(!x) return;
+  try{
+    await api('/api/assets/'+x.id, {method:'PUT', body:JSON.stringify({...x, ...patch})});
+    toast('✔ 已完成并留痕');
+    await load(); renderDetail(); await loadDetailHist();
+  }catch(e){ toast('失败:'+e.message); }
+};
+window.dTakeUser = () => {
+  const name = $('#dUserInput').value.trim();
+  if(!name) return toast('先在左边输入使用人姓名');
+  dUpdate({user:name, status:'在用'});
+};
+window.dScrap = () => {
+  const x = ALL.find(a=>a.id===DETAIL_ID); if(!x) return;
+  if(confirm(`确认把「${x.name}」标记为已报废?(记录保留,随时可恢复)`)) dUpdate({status:'已报废', user:''});
+};
+window.dDelete = async () => {
+  const x = ALL.find(a=>a.id===DETAIL_ID); if(!x) return;
+  if(!confirm(`彻底删除「${x.code} ${x.name}」?删除后台账里就没有这条了。\n一般建议用「报废」,报废还能查到记录。`)) return;
+  try{ await api('/api/assets/'+x.id, {method:'DELETE'}); toast('已删除'); detailDlg.close(); await load(); }
+  catch(e){ toast('失败:'+e.message); }
+};
+
+/* ---------- 标签 ---------- */
+window.showLabel = id => {
+  labelAsset = ALL.find(a=>a.id===id); if(!labelAsset) return;
+  $('#labelPreview').innerHTML = labelHTML(labelAsset);
+  labelDlg.showModal();
+};
+window.printSingle = () => {
+  if(!labelAsset) return;
+  $('#printArea').innerHTML = labelHTML(labelAsset);
+  labelDlg.close(); if(detailDlg.open) detailDlg.close();
+  window.print();
+};
+window.printLabels = () => {
+  let items = SELECTED.size ? ALL.filter(x=>SELECTED.has(x.id)) : filtered();
+  if(!items.length) return toast('没有可打印的资产');
+  if(!SELECTED.size && !confirm(`未勾选资产,将打印当前列表全部 ${items.length} 张标签,继续?`)) return;
+  $('#printArea').innerHTML = items.map(labelHTML).join('');
+  window.print();
+};
+
+/* ---------- Excel/CSV 导入 ---------- */
+$('#pickFile').addEventListener('change', async e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if(!file) return;
+  let text;
+  try{
+    const buf = await file.arrayBuffer();
+    try{ text = new TextDecoder('utf-8', {fatal:true}).decode(buf); }
+    catch(_){ text = new TextDecoder('gbk').decode(buf); }   // 中文 Excel 另存的 CSV 是 GBK
+  }catch(err){ return toast('读文件失败:'+err.message); }
+  importDlg.close();
+  toast('正在导入…');
+  try{
+    const r = await api('/api/import', {method:'POST', body:JSON.stringify({csv:text})});
+    let html = `<p style="font-size:15px">✅ 成功导入 <b>${r.ok}</b> 条${r.skipped?`,跳过示例行 ${r.skipped} 条`:''}。</p>`;
+    if(r.fail.length){
+      html += `<p style="margin-top:8px;color:var(--crit)">以下 ${r.fail.length} 行没导进来(在 Excel 里改好后,可以只把这些行再导一次):</p>`;
+      html += r.fail.map(f=>`<div class="log">第 ${f.line} 行:${esc(f.reason)}</div>`).join('');
+    }
+    $('#resultBody').innerHTML = html;
+    resultDlg.showModal();
+    await load();
+  }catch(err){
+    $('#resultBody').innerHTML = `<p style="color:var(--crit)">导入失败:${esc(err.message)}</p>`;
+    resultDlg.showModal();
+  }
+});
+
+/* ---------- 快捷键 ---------- */
+document.addEventListener('keydown', e => {
+  const typing = ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName);
+  if(dlg.open || detailDlg.open || labelDlg.open || importDlg.open || resultDlg.open || helpDlg.open || acctDlg.open || typing) return;
+  if(e.key==='/'){ e.preventDefault(); $('#q').focus(); $('#q').select(); }
+  if(e.key==='n' || e.key==='N'){ e.preventDefault(); openAdd(); }
+});
+['q','fcat','fstatus'].forEach(id => $('#'+id).addEventListener('input', refreshViews));
+
+buildChips();
+load().catch(err => toast('加载失败:'+err.message));
+</script>
+</body>
+</html>

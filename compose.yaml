@@ -1,0 +1,17 @@
+services:
+  asset-ledger:
+    build: .
+    container_name: asset-ledger
+    ports:
+      - "8090:8090"
+    environment:
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      BACKUP_KEEP: ${BACKUP_KEEP:-30}
+    volumes:
+      - asset-data:/data
+    restart: unless-stopped
+
+volumes:
+  asset-data:

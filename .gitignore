@@ -1,0 +1,18 @@
+# Runtime data (may contain asset details, password hashes and IP logs)
+*.db
+*.db-*
+*.db-journal
+backups/
+data/
+
+# Runtime files
+server.log
+*.pid
+__pycache__/
+*.py[cod]
+
+# Local configuration and OS files
+.env
+.env.*
+!.env.example
+.DS_Store
