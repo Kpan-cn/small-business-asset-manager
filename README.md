@@ -1,4 +1,4 @@
-# 固定资产台账
+# 小型企业资产管理系统
 
 一个面向小团队和可信局域网的轻量固定资产台账。后端仅使用 Python 标准库和 SQLite，无第三方 Python 依赖。
 
@@ -102,3 +102,7 @@ python3 -m py_compile app.py
 本项目定位为小团队内部工具。默认使用 HTTP，仅适合可信局域网。通过互联网访问时，请使用 HTTPS 反向代理、限制来源地址，并设置 `COOKIE_SECURE=true`。
 
 真实数据库、备份、日志和 `.env` 已通过 `.gitignore` 与 `.dockerignore` 排除。公开仓库中不要提交这些文件，也不要使用 `COPY . .` 将它们打入 Docker 镜像。
+
+## 开源许可
+
+本项目采用 [MIT License](LICENSE)。
